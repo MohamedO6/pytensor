@@ -1348,6 +1348,60 @@ def triu_indices_from(
     return triu_indices(a.shape[0], k=k, m=a.shape[1])
 
 
+def diag_indices(n: int | ScalarVariable, ndim: int = 2) -> tuple[TensorVariable, ...]:
+    """
+    Return the indices to access the main diagonal of an array.
+
+    Parameters
+    ----------
+    n : integer scalar
+        The size, along each dimension, of the arrays for which the returned
+        indices will be valid.
+    ndim : int, optional
+        The number of dimensions.
+
+    Returns
+    -------
+    inds : tuple of TensorVariable's
+        The indices for the diagonal. The returned tuple contains `ndim`
+        arrays, each with the indices along one dimension of the array.
+    """
+    idx = arange(n)
+    return (idx,) * ndim
+
+
+def diag_indices_from(
+    a: np.ndarray | TensorVariable,
+) -> tuple[TensorVariable, ...]:
+    """
+    Return the indices to access the main diagonal of an array.
+
+    Parameters
+    ----------
+    a : {array_like, TensorVariable}, shape(N, N, ...)
+        The indices will be valid for arrays with all dimensions of equal
+        length.
+
+    Returns
+    -------
+    diag_indices_from : tuple of TensorVariable's
+        The indices for the diagonal of `a`.
+
+    Raises
+    ------
+    ValueError
+        If the input has fewer than two dimensions, or its statically known
+        dimensions are not all of equal length.
+    """
+    a = as_tensor_variable(a)
+    if a.ndim < 2:
+        raise ValueError("input array must be at least 2-d")
+    static_shape = a.type.shape
+    if all(s is not None for s in static_shape) and len(set(static_shape)) > 1:
+        raise ValueError("All dimensions of input must be of equal length")
+    return diag_indices(a.shape[0], ndim=a.ndim)
+
+
 class Eye(Op):
     _output_type_depends_on_input_value = True
     __props__ = ("dtype",)
@@ -4456,6 +4510,8 @@ __all__ = [
     "concatenate",
     "constant",
     "diag",
+    "diag_indices",
+    "diag_indices_from",
     "diagonal",
     "empty",
     "empty_like",

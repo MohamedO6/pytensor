@@ -47,6 +47,8 @@ from pytensor.tensor.basic import (
     choose,
     constant,
     diag,
+    diag_indices,
+    diag_indices_from,
     expand_dims,
     eye,
     fill,
@@ -1159,6 +1161,31 @@ class TestTriangle:
         for fn in (triu_indices_from, tril_indices_from):
             with pytest.raises(ValueError, match="must be two dimensional"):
                 fn(m)
+
+    def test_diag_indices(self):
+        n_symb = iscalar()
+        f = function([n_symb], diag_indices(n_symb))
+        for n in [0, 1, 5]:
+            result = f(n)
+            expected = np.diag_indices(n)
+            assert len(result) == len(expected)
+            for res, exp in zip(result, expected, strict=True):
+                np.testing.assert_array_equal(res, exp)
+
+        result = [idx.eval() for idx in diag_indices(3, ndim=3)]
+        for res, exp in zip(result, np.diag_indices(3, ndim=3), strict=True):
+            np.testing.assert_array_equal(res, exp)
+
+        m_symb = matrix()
+        f_from = function([m_symb], diag_indices_from(m_symb))
+        m = np.ones((4, 4))
+        for res, exp in zip(f_from(m), np.diag_indices_from(m), strict=True):
+            np.testing.assert_array_equal(res, exp)
+
+        with pytest.raises(ValueError, match="at least 2-d"):
+            diag_indices_from(np.ones(3))
+        with pytest.raises(ValueError, match="equal length"):
+            diag_indices_from(np.ones((2, 4)))
 
 
 class TestNonzero:
