@@ -889,6 +889,20 @@ Creating Tensors
     >>> x.ndim
     2
 
+.. function:: block(arrays)
+
+    Assemble a tensor from nested lists of blocks, like ``numpy.block``.
+    Blocks in the innermost lists are concatenated along the last axis,
+    blocks in the next level of nesting along the second-to-last axis, and
+    so on. Blocks with fewer dimensions than the nesting depth are promoted
+    by prepending size-1 dimensions.
+
+    >>> a = pt.matrix("a", shape=(2, 2))
+    >>> b = pt.vector("b", shape=(2,))
+    >>> x = pt.block([[a], [b]])
+    >>> x.type.shape
+    (3, 2)
+
 .. function:: stacklists(tensor_list)
 
     :type tensor_list: an iterable that contains either tensors or other

@@ -2905,6 +2905,76 @@ def vertical_stack(*args):
     return concatenate(_args, axis=0)
 
 
+def block(arrays):
+    """Assemble a tensor from nested lists of blocks, like ``numpy.block``.
+
+    Blocks in the innermost lists are concatenated along the last axis, blocks
+    in the next level of nesting along the second-to-last axis, and so on.
+    Blocks with fewer dimensions than the nesting depth are promoted by
+    prepending size-1 dimensions, so scalars and vectors can be used as
+    blocks of a matrix.
+
+    Parameters
+    ----------
+    arrays
+        A tensor, or a nested list of tensors and tensor-like constants.
+        Only lists arrange blocks, as in ``numpy.block``.
+
+    Examples
+    --------
+    >>> import pytensor.tensor as pt
+    >>> a = pt.matrix("a", shape=(2, 2))
+    >>> b = pt.vector("b", shape=(2,))
+    >>> x = pt.block([[a], [b]])
+    >>> x.type.shape
+    (3, 2)
+
+    See Also
+    --------
+    concatenate, stack, horizontal_stack, vertical_stack
+
+    """
+    if isinstance(arrays, tuple):
+        raise TypeError(
+            "`arrays` is a tuple. Only lists can be used to arrange blocks, "
+            "and `block` does not allow implicit conversion from tuple to tensor."
+        )
+    if not isinstance(arrays, list):
+        return as_tensor_variable(arrays)
+
+    def list_depth(node, depth=0):
+        if isinstance(node, tuple):
+            raise TypeError(
+                "Only lists can be used to arrange blocks, and `block` does "
+                "not allow implicit conversion from tuple to tensor."
+            )
+        if not isinstance(node, list):
+            return depth
+        if len(node) == 0:
+            raise ValueError("Lists of blocks cannot be empty")
+        depths = {list_depth(child, depth + 1) for child in node}
+        if len(depths) != 1:
+            raise ValueError(
+                "List depths are mismatched: blocks must all be nested "
+                "at the same depth"
+            )
+        return depths.pop()
+
+    depth = list_depth(arrays)
+
+    def assemble(node, level):
+        if not isinstance(node, list):
+            block_ = as_tensor_variable(node)
+            if block_.ndim < depth:
+                block_ = shape_padleft(block_, depth - block_.ndim)
+            return block_
+        return concatenate(
+            [assemble(child, level + 1) for child in node], axis=level - depth
+        )
+
+    return assemble(arrays, 0)
+
+
 def is_flat(var, ndim=1):
     """
     Verifies the dimensionality of the var is equal to
@@ -4451,6 +4521,7 @@ __all__ = [
     "atleast_2d",
     "atleast_3d",
     "atleast_Nd",
+    "block",
     "cast",
     "choose",
     "concatenate",

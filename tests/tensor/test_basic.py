@@ -43,6 +43,7 @@ from pytensor.tensor.basic import (
     arange,
     as_tensor_variable,
     atleast_Nd,
+    block,
     cast,
     choose,
     constant,
@@ -1768,6 +1769,43 @@ class TestJoinAndSplit:
         assert (out == want).all()
 
         utt.verify_grad(lambda a, b: join(1, a, b), [av, bv], mode=self.mode)
+
+    def test_block(self):
+        rng = np.random.default_rng(0)
+        a, b = rng.normal(size=(3, 4)), rng.normal(size=(3, 2))
+        c, d = rng.normal(size=(1, 4)), rng.normal(size=2)
+        out = block(
+            [
+                [as_tensor_variable(a), as_tensor_variable(b)],
+                [as_tensor_variable(c), as_tensor_variable(d)],
+            ]
+        )
+        np.testing.assert_allclose(out.eval(), np.block([[a, b], [c, d]]))
+
+        # Scalars and vectors are promoted to blocks of a matrix
+        out = block([[1, 2], [3, 4]])
+        np.testing.assert_array_equal(out.eval(), np.block([[1, 2], [3, 4]]))
+
+        # A single level of nesting concatenates along the last axis
+        out = block([as_tensor_variable(a[0]), as_tensor_variable(b[0])])
+        np.testing.assert_allclose(out.eval(), np.block([a[0], b[0]]))
+
+        # Deeper nesting concatenates along earlier axes
+        out = block([[[1], [2]], [[3], [4]]])
+        np.testing.assert_array_equal(out.eval(), np.block([[[1], [2]], [[3], [4]]]))
+
+        # A bare tensor is returned as-is
+        out = block(as_tensor_variable(a))
+        np.testing.assert_allclose(out.eval(), a)
+
+        with pytest.raises(ValueError, match="cannot be empty"):
+            block([])
+        with pytest.raises(ValueError, match="cannot be empty"):
+            block([[]])
+        with pytest.raises(ValueError, match="depths are mismatched"):
+            block([[1], 2])
+        with pytest.raises(TypeError, match="Only lists"):
+            block(((1, 2), (3, 4)))
 
     def test_symbolic_axis_rejected(self):
         # A symbolic (non-constant) axis is no longer supported by Join/Split.
